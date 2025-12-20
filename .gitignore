@@ -7,21 +7,24 @@ env/
 venv/
 ENV/
 .python-version
-# If you are using uv, it's standard to commit uv.lock, 
-# but we ignore the actual project installation artifacts
 .uv/
+uv.lock
 
-# --- Secrets ---
+# --- Secrets & Credentials ---
 .env
-.env.local
-.env.secret
+.env.*
+!.env.example
+.cache
+.spotify_cache
+.cache-*
+tokens.json
 
 # --- Media & Project Assets ---
-# We keep the folder structure but ignore the actual MP3s
+# Ignores all downloaded MP3s/WebM but preserves the directory
 assets/downloaded_songs/*
 !assets/downloaded_songs/.gitkeep
 
-# Ignore the tracking files for failed downloads
+# Ignore tracking files generated during script execution
 failed.txt
 failed2.txt
 
@@ -37,7 +40,7 @@ coverage.xml
 .pytest_cache/
 .tox/
 
-# --- Tooling ---
+# --- Tooling & IDEs ---
 .ruff_cache/
 .mypy_cache/
 .vscode/
@@ -48,6 +51,3 @@ coverage.xml
 # --- OS Specific ---
 .DS_Store
 Thumbs.db
-
-# --- misc ---
-.cache
