@@ -1,0 +1,53 @@
+# --- Python & Environment ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+ENV/
+.python-version
+# If you are using uv, it's standard to commit uv.lock, 
+# but we ignore the actual project installation artifacts
+.uv/
+
+# --- Secrets ---
+.env
+.env.local
+.env.secret
+
+# --- Media & Project Assets ---
+# We keep the folder structure but ignore the actual MP3s
+assets/downloaded_songs/*
+!assets/downloaded_songs/.gitkeep
+
+# Ignore the tracking files for failed downloads
+failed.txt
+failed2.txt
+
+# --- Distribution / Packaging ---
+dist/
+build/
+*.egg-info/
+src/*.egg-info/
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+.tox/
+
+# --- Tooling ---
+.ruff_cache/
+.mypy_cache/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- OS Specific ---
+.DS_Store
+Thumbs.db
+
+# --- misc ---
+.cache
