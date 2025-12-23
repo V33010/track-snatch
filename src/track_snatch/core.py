@@ -181,5 +181,11 @@ class TrackSnatcher:
 
 
 def main():
-    # This will be called by __main__.py
-    pass
+    # This is the entry point for the CLI
+    from track_snatch.__main__ import main as cli_main
+
+    cli_main()
+
+
+if __name__ == "__main__":
+    main()
