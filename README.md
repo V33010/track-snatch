@@ -78,9 +78,9 @@ uv run track-snatch playlist "https://open.spotify.com/playlist/..."
 ## 📂 File Structure
 Downloaded files are organized automatically:
 
-MP3 Files: Saved to `assets/downloaded_songs/`.
+MP3 Files: Saved to `assets/downloaded_songs/download_dd-mm-yyyy_hh-mm-ss/` per download run.
 
-Error Logs: If any songs fail, `failed.txt` (Pass 1) and `failed2.txt` (Pass 2) will be generated in the same folder for easy tracking.
+Error Logs: If any songs fail, `failed.txt` (Pass 1) and `failed2.txt` (Pass 2) will be generated in the same run folder for easy tracking.
 
 ## 🤝 Contributing
 Contributions are welcome! If you encounter bugs or have feature requests, please open an issue or submit a pull request.

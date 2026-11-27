@@ -3,6 +3,7 @@ import logging
 import os
 import sys
 import threading
+from datetime import datetime
 
 import spotipy
 import yt_dlp
@@ -38,9 +39,10 @@ class TrackSnatcher:
                 "Update .env and your Spotify Dashboard to 'http://127.0.0.1:8888/callback'."
             )
 
-        # Output directory setup: <cwd>/assets/downloaded_songs/
-        self.output_dir = os.path.join(os.getcwd(), "assets", "downloaded_songs")
-        os.makedirs(self.output_dir, exist_ok=True)
+        # Base output directory setup: <cwd>/assets/downloaded_songs/
+        self.base_output_dir = os.path.join(os.getcwd(), "assets", "downloaded_songs")
+        self.output_dir = self.base_output_dir
+        os.makedirs(self.base_output_dir, exist_ok=True)
 
     def _get_sp_client(self, auth_type="user"):
         """Returns a Spotify client based on required auth flow."""
@@ -154,6 +156,13 @@ class TrackSnatcher:
         if not songs:
             logger.warning("No tracks found to download.")
             return
+
+        timestamp = datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
+        self.output_dir = os.path.join(
+            self.base_output_dir, f"download_{timestamp}"
+        )
+        os.makedirs(self.output_dir, exist_ok=True)
+        logger.info(f"Saving tracks to: {self.output_dir}")
 
         total = len(songs)
         completed = 0
