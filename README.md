@@ -1,10 +1,10 @@
 # 🎵 TrackSnatch
-TrackSnatch is a high-speed, automated tool designed to bridge the gap between your Spotify library and your local storage. It extracts metadata from your Spotify Liked Songs or public playlists and sources the highest quality audio matches from YouTube, converting them into organized MP3 files.
+TrackSnatch is a high-speed, automated tool designed to bridge the gap between your Spotify library and your local storage. It extracts metadata from your Spotify Liked Songs or playlists and sources the highest quality audio matches from YouTube, converting them into organized MP3 files.
 
 ## ✨ Features
 **Liked Songs Mode**: Authenticate and download your entire personal "Liked" library.
 
-**Playlist Mode**: Provide a public link to any Spotify playlist to snatch all tracks.
+**Playlist Mode**: Provide a link to a Spotify playlist to snatch all tracks.
 
 **Intelligent Retry (Pass 1 & 2)**: Automatically tracks failed downloads and performs a second attempt to ensure maximum completion.
 
@@ -12,7 +12,7 @@ TrackSnatch is a high-speed, automated tool designed to bridge the gap between y
 
 **Multi-threaded**: Uses concurrent processing to search and download multiple songs simultaneously.
 
-**Optimized for 2025**: Built with uv for lightning-fast dependency management and yt-dlp for robust audio extraction without external search overhead.
+**Modern Tooling**: Built with `uv` for fast dependency management and `yt-dlp[default]` for robust audio extraction without external search overhead.
 
 ## 🛠️ Prerequisites
 Before you start, ensure you have the following installed on your system:
@@ -20,57 +20,67 @@ Before you start, ensure you have the following installed on your system:
 **Python 3.12+**
 
 **FFmpeg**: Essential for converting video streams to MP3.
+- **Ubuntu/Debian**: `sudo apt update && sudo apt install ffmpeg`
+- **macOS**: `brew install ffmpeg`
 
-**Ubuntu/Debian**: sudo apt update && sudo apt install ffmpeg
-
-**macOS**: brew install ffmpeg
-
-**Node.js**: (Optional but recommended) Significantly speeds up YouTube signature extraction and improves reliability.
-
-**Ubuntu/Debian**: sudo apt install nodejs
+**JavaScript Runtime (Required by yt-dlp)**: `yt-dlp` requires an external JS runtime alongside `yt-dlp-ejs` (bundled via `yt-dlp[default]`) to solve YouTube's JS challenges.
+- **Deno 2.3.0+ (Recommended, enabled by default in yt-dlp)**: `curl -fsSL https://deno.land/install.sh | sh`
+- **Node.js 22+ (Alternative)**: `sudo apt install nodejs` (if using Node instead of Deno, configure `js-runtimes node` in your yt-dlp config).
 
 ## 🚀 Installation & Setup
-Clone the Repository: `git clone https://github.com/V33010/track-snatch.git cd track-snatch`
+Clone the Repository:
+```bash
+git clone https://github.com/V33010/track-snatch.git && cd track-snatch
+```
 
-Initialize Environment with uv: `uv sync`
+Initialize Environment with uv:
+```bash
+uv lock --upgrade && uv sync
+```
 
 Configure Spotify API:
 
-Go to the Spotify Developer Dashboard.
+1. Go to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+2. Create a new App (select **Web API**). Note: Under Spotify's Feb 2026 Development Mode rules, the app owner must have an active **Spotify Premium** subscription.
+3. Set the Redirect URI to `http://127.0.0.1:8888/callback` (Spotify no longer allows `http://localhost` redirect URIs).
+4. Copy your Client ID and Client Secret.
 
-Create a new App.
-
-Set the Redirect URI to `http://localhost:8888/callback`.
-
-Copy your Client ID and Client Secret.
-
-Set Up Environment Variables: Create a .env file in the root directory: `cp .env.example .env` 
-
-Open .env and paste your credentials: 
+Set Up Environment Variables:
+Create a `.env` file in the root directory:
+```bash
+cp .env.example .env
 ```
-SPOTIPY_CLIENT_ID='your_client_id_here' 
-SPOTIPY_CLIENT_SECRET='your_client_secret_here' 
-SPOTIPY_REDIRECT_URI='http://localhost:8888/callback'
+
+Open `.env` and paste your credentials:
+```env
+SPOTIPY_CLIENT_ID='your_client_id_here'
+SPOTIPY_CLIENT_SECRET='your_client_secret_here'
+SPOTIPY_REDIRECT_URI='http://127.0.0.1:8888/callback'
 ```
 
 ## 📖 Usage
-Run the tool using the following commands:
+Run the tool using `uv run`:
 
-1. Download your Liked Songs
-The first time you run this, a browser window will open asking you to log in to Spotify and authorize the app. 
-`python -m track_snatch liked`
+1. Download your Liked Songs:
+The first time you run this, a browser window will open asking you to log in to Spotify and authorize the app.
+```bash
+uv run track-snatch liked
+```
 
-2. Download a Public Playlist
-Simply paste the URL of any public Spotify playlist. 
+2. Download a Playlist:
+Paste the URL of a Spotify playlist (in Development Mode, Spotify restricts playlist item access to playlists you own or collaborate on).
+```bash
+uv run track-snatch playlist "https://open.spotify.com/playlist/..."
+```
 
-`python -m track_snatch playlist "https://open.spotify.com/playlist/..."`
+*(You can also run `uv run python -m track_snatch ...`.)*
 
 ## 📂 File Structure
 Downloaded files are organized automatically:
 
-MP3 Files: Saved to assets/downloaded_songs/.
+MP3 Files: Saved to `assets/downloaded_songs/`.
 
-Error Logs: If any songs fail, failed.txt (Pass 1) and failed2.txt (Pass 2) will be generated in the same folder for easy tracking.
+Error Logs: If any songs fail, `failed.txt` (Pass 1) and `failed2.txt` (Pass 2) will be generated in the same folder for easy tracking.
 
 ## 🤝 Contributing
 Contributions are welcome! If you encounter bugs or have feature requests, please open an issue or submit a pull request.

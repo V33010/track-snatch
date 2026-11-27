@@ -7,6 +7,7 @@ import threading
 import spotipy
 import yt_dlp
 from dotenv import load_dotenv
+from spotipy.exceptions import SpotifyException
 from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth
 
 # Load environment variables from .env
@@ -16,7 +17,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s",
 )
-logger = logging.getLogger()
+logger = logging.getLogger(__name__)
 
 
 class TrackSnatcher:
@@ -24,30 +25,32 @@ class TrackSnatcher:
         self.client_id = os.getenv("SPOTIPY_CLIENT_ID")
         self.client_secret = os.getenv("SPOTIPY_CLIENT_SECRET")
         self.redirect_uri = os.getenv(
-            "SPOTIPY_REDIRECT_URI", "http://localhost:8888/callback"
+            "SPOTIPY_REDIRECT_URI", "http://127.0.0.1:8888/callback"
         )
 
         if not self.client_id or not self.client_secret:
             logger.error("Missing Spotify credentials in .env file!")
             sys.exit(1)
 
-        # Output directory setup
-        # Points to track-snatch/assets/downloaded_songs/
-        base_path = os.path.dirname(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        )
-        self.output_dir = os.path.join(base_path, "assets", "downloaded_songs")
+        if "localhost" in self.redirect_uri:
+            logger.warning(
+                "SPOTIPY_REDIRECT_URI uses 'localhost', which Spotify deprecated in Nov 2025. "
+                "Update .env and your Spotify Dashboard to 'http://127.0.0.1:8888/callback'."
+            )
+
+        # Output directory setup: <cwd>/assets/downloaded_songs/
+        self.output_dir = os.path.join(os.getcwd(), "assets", "downloaded_songs")
         os.makedirs(self.output_dir, exist_ok=True)
 
-    def _get_sp_client(self, auth_type="client"):
-        """Returns a Spotify client based on required scope."""
+    def _get_sp_client(self, auth_type="user"):
+        """Returns a Spotify client based on required auth flow."""
         if auth_type == "user":
             return spotipy.Spotify(
                 auth_manager=SpotifyOAuth(
                     client_id=self.client_id,
                     client_secret=self.client_secret,
                     redirect_uri=self.redirect_uri,
-                    scope="user-library-read",
+                    scope="user-library-read playlist-read-private playlist-read-collaborative",
                 )
             )
         return spotipy.Spotify(
@@ -63,34 +66,53 @@ class TrackSnatcher:
         songs = []
         results = sp.current_user_saved_tracks()
         while results:
-            for item in results["items"]:
-                track = item["track"]
-                artist = track["artists"][0]["name"] if track["artists"] else "Unknown"
+            for item in results.get("items", []):
+                track = item.get("track")
+                if not track:
+                    continue
+                artists = track.get("artists") or []
+                artist = artists[0]["name"] if artists else "Unknown"
                 songs.append(self._clean_string(f"{track['name']} {artist}"))
-            results = sp.next(results) if results["next"] else None
+            results = sp.next(results) if results.get("next") else None
         return songs
 
     def fetch_playlist_songs(self, playlist_link):
-        """Fetches songs from a public playlist link."""
-        sp = self._get_sp_client(auth_type="client")
+        """Fetches songs from a Spotify playlist link."""
+        sp = self._get_sp_client(auth_type="user")
         try:
-            playlist_id = playlist_link.split("playlist/")[1].split("?")[0]
+            playlist_id = playlist_link.split("playlist/")[1].split("?")[0].strip("/")
         except IndexError:
             logger.error("Invalid Playlist URL.")
             return []
 
         logger.info(f"Fetching Playlist: {playlist_id}")
         songs = []
-        results = sp.playlist_tracks(playlist_id)
+        try:
+            results = sp.playlist_items(playlist_id, additional_types=("track",))
+        except SpotifyException as e:
+            if e.http_status == 403:
+                logger.error(
+                    "Spotify returned 403 Forbidden. Under Spotify's Feb 2026 Dev Mode rules, "
+                    "playlist items can only be fetched for playlists you own or collaborate on "
+                    "(and the app owner must have Spotify Premium)."
+                )
+            else:
+                logger.error(f"Spotify API error fetching playlist: {e}")
+            return []
+
         while results:
-            for item in results["items"]:
-                if item["track"]:
-                    track = item["track"]
-                    artist = (
-                        track["artists"][0]["name"] if track["artists"] else "Unknown"
-                    )
-                    songs.append(self._clean_string(f"{track['name']} {artist}"))
-            results = sp.next(results) if results["next"] else None
+            for item in results.get("items", []):
+                # Spotify Feb 2026 Dev Mode renamed 'track' -> 'item'
+                track = item.get("item") or item.get("track")
+                if not track or track.get("type") not in (None, "track"):
+                    continue
+                name = track.get("name")
+                if not name:
+                    continue
+                artists = track.get("artists") or []
+                artist = artists[0]["name"] if artists else "Unknown"
+                songs.append(self._clean_string(f"{name} {artist}"))
+            results = sp.next(results) if results.get("next") else None
         return songs
 
     def _clean_string(self, text):
@@ -107,7 +129,7 @@ class TrackSnatcher:
 
         ydl_opts = {
             "format": "bestaudio/best",
-            "outtmpl": f"{self.output_dir}/%(title)s.%(ext)s",
+            "outtmpl": os.path.join(self.output_dir, "%(title)s.%(ext)s"),
             "noplaylist": True,
             "quiet": True,
             "no_warnings": True,
@@ -129,6 +151,10 @@ class TrackSnatcher:
 
     def run_download_process(self, songs, max_threads=5):
         """Orchestrates Pass 1 and Pass 2 retry logic."""
+        if not songs:
+            logger.warning("No tracks found to download.")
+            return
+
         total = len(songs)
         completed = 0
         failed_pass1 = []
@@ -156,7 +182,7 @@ class TrackSnatcher:
         # Save failed.txt
         failed_path = os.path.join(self.output_dir, "failed.txt")
         if failed_pass1:
-            with open(failed_path, "w") as f:
+            with open(failed_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(failed_pass1))
 
             logger.info(f"--- Starting Pass 2 (Retrying {len(failed_pass1)} songs) ---")
@@ -169,7 +195,9 @@ class TrackSnatcher:
                         failed_pass2.append(res)
 
             if failed_pass2:
-                with open(os.path.join(self.output_dir, "failed2.txt"), "w") as f:
+                with open(
+                    os.path.join(self.output_dir, "failed2.txt"), "w", encoding="utf-8"
+                ) as f:
                     f.write("\n".join(failed_pass2))
                 logger.warning(
                     f"Process complete. {len(failed_pass2)} permanent failures. Check failed2.txt"
